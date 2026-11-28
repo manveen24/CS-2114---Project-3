@@ -209,4 +209,4 @@ Keeping the waiting-time calculation in one Model method would also let us repla
 | `OfficeHoursApp.java` | Manveen Sidhu | Drafted and revised |
 ### GenAI Note
 
-We used ChatGPT to help review our MVC design, suggest normal and bad-input test cases, assist with portions of `HelpRequest` and its tests, and draft README wording. We also requested guidance about implementing and testing stretch goals.
+We used ChatGPT to help review our MVC design, suggest normal and bad-input test cases, assist with portions of `HelpRequest` and its tests, and draft README wording. We also requested guidance about implementing and testing stretch goals. Since D4, GenAI was used to help format our presentation slides. 
