@@ -1,0 +1,19 @@
+Project 3 Reflection
+Manveen Sidhu | CS 2114 | Deliverable 5
+
+Our original Office Hours Queue spec used first-in, first-out order for every request. 
+A student could join, and the TA could view the line, call the next student, or cancel a request. 
+In D4, we added estimated wait times so students could see how long they might wait. 
+We also added priority, which changed the order of service. 
+Higher-priority requests could move ahead of regular requests, while students at the same priority level still kept their arrival order. 
+That meant the estimates needed to follow the order the TA would actually use to call students.
+
+In Week 10, I thought separation of concerns mostly meant assigning each part of the program to its own class. 
+Now I think it means deciding which class owns each rule and what information the other classes need. 
+I worked on HelpRequest, HelpRequestTest, and OfficeHoursApp. 
+A request can validate its own fields and hold its priority, but its wait depends on who else is in line.
+Keeping that calculation in OfficeHoursModel meant I could test request validation on its own, and we could test wait estimates without running the console.
+
+MVC felt like extra work when a single action, like canceling a request, involved the View reading input, the Controller calling the Model, and the View displaying the updated line. We handled that by keeping the Controller focused on routing and refreshing the display after changes. Adding estimates made me notice that the waiting list and its estimates have to reflect the same queue state. If I redrew the diagram, I would label the information passed to the Controller as one snapshot with each request and its estimated minutes. Multiple-TA support stayed in our plan, and the final build supports one TA. If we added more TAs later, I would show availability and active assignments in the Model because both affect estimated waits.
+
+In ClassMate, I used GenAI to help organize the presentation around the MVP, demo, and changes to the spec. [Add one example from the original ClassMate GenAI note here.] In Project 2, I used it for more technical work, including adapting TaskTest to the course’s student.TestCase format. By Project 3, my questions were more specific. I asked whether HelpRequest needed edits for estimated waits and used GenAI to think through invalid-input tests. The suggestions helped me identify cases to check, but the Java code and test results were what could tell us whether those cases behaved as expected.
