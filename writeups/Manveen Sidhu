@@ -21,7 +21,7 @@ If I redrew the diagram, I would label the information passed to the Controller 
 Multiple-TA support stayed in our plan, and the final build supports one TA. 
 If we added more TAs later, I would show availability and active assignments in the Model because both affect estimated waits.
 
-In ClassMate, I used GenAI to help organize the presentation around the MVP, demo, and changes to the spec. 
+In Project 1, I used GenAI to help organize the presentation around the MVP, demo, and changes to the spec. 
 In Project 2, I used it for more technical work, including adapting TaskTest to the course’s student.TestCase format. 
 By Project 3, my questions were more specific. I asked whether HelpRequest needed edits for estimated waits and used GenAI to think through invalid-input tests.
 The suggestions helped me identify cases to check, but the Java code and test results were what could tell us whether those cases behaved as expected.
