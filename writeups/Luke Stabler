@@ -1,0 +1,24 @@
+Project 3 Reflection
+Luke Stabler | CS 2114 | Deliverable 5
+
+Our original spec served every student in first-in, first-out order. The biggest change was how we handled priority. 
+My first version let the TA promote a waiting student, but I realized the TA has no way of knowing who actually needs to go first. 
+I replaced it with help categories that students choose when they join, so priority follows a rule instead of a judgment call. 
+Later, we let TAs change which categories count as priority, because the right rule depends on the week; for example, 
+debugging matters more the night before a deadline. Adding priority also created a fairness problem: 
+a regular student could wait forever if priority students kept arriving. I added aging, so at most three priority students are served 
+in a row while a regular student is waiting. Finally, we added multiple TAs, each with a separate line.
+
+In Week 10, I thought separation of concerns mostly meant putting each kind of code in its own class. Now I think it means each rule has 
+exactly one owner, and the other classes agree on how they communicate. I owned LinkedQueue and OfficeHoursModel. The Model never prints 
+or reads input; it returns values or throws exceptions, and the Controller decides what to show. That boundary was tested early. 
+The Model rejected duplicate IDs with an IllegalStateException, but the Controller only caught IllegalArgumentException, so the app 
+crashed during our demo sequence. Our test missed it because the test reset the model before the duplicate was added. That taught me the 
+exceptions a class throws are part of its contract, just like its return values.
+
+MVC helped most when adding features. Because the Model never depended on the console, I could test service order, aging, and wait 
+estimates directly. When we added multiple TAs, I moved each TA's queues and the aging rule into a new WaitingLine class. After that, 
+LinkedQueue and HelpRequest never had to change through priority, multiple TAs, or adjustable categories. MVC got in the way when one 
+small feature touched every layer. Each new menu option changed the Controller, the View, and three test files, and renumbering Exit 
+broke Controller tests several times. Making categories adjustable also showed me I had put a rule in the wrong place: priority had been
+stored inside HelpCategory, but once TAs could change it, it had to move to the Model, which owns session settings.
