@@ -15,7 +15,7 @@ The original specification served every student in first-in, first-out (FIFO) or
 | Feature | Final behavior |
 | --- | --- |
 | MVP | Join the line, display the waiting list, call the next student, and cancel a request. |
-| D4 change feature — Estimated wait times | Display an estimated wait for each student based on the current service order and an assumed help-session duration. Recalculate estimates as students join, are called, or cancel. |
+| D4 change feature — Multiple TA's feature so that more than one student can be helped at the same time. |
 | Implemented stretch goal — Priority queue | Serve priority requests before regular requests while preserving FIFO order within each priority level. |
 | Multiple-TA support | Planned during development. The final build supports one TA per session. |
 
