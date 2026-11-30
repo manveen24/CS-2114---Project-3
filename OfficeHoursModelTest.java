@@ -628,4 +628,639 @@ public class OfficeHoursModelTest
         assertEquals(2, model.getPriorityCount());
         assertEquals(3, model.getWaitingCount());
     }
+
+    // ----------------------------------------------------------------------
+    // Multiple TAs
+    // ----------------------------------------------------------------------
+
+    /**
+     * Tests that a new model starts with one default TA.
+     */
+    @Test
+    public void testDefaultTA()
+    {
+        assertEquals(1, model.getTACount());
+        assertEquals("[" + OfficeHoursModel.DEFAULT_TA_NAME + "]",
+            model.getTANames().toString());
+        assertNull(model.getCurrentStudent("TA 1"));
+    }
+
+
+    /**
+     * Tests adding TAs, including trimming and arrival order.
+     */
+    @Test
+    public void testAddTA()
+    {
+        model.addTA("  Maya ");
+        model.addTA("Omar");
+
+        assertEquals(3, model.getTACount());
+        assertEquals("[TA 1, Maya, Omar]", model.getTANames().toString());
+        assertEquals(0, model.getWaitingCount("maya"));
+    }
+
+
+    /**
+     * Tests rejecting invalid and duplicate TA names without a change.
+     */
+    @Test
+    public void testAddTAInvalid()
+    {
+        model.addTA("Maya");
+
+        assertThrows(IllegalArgumentException.class, () -> model.addTA(null));
+        assertThrows(IllegalArgumentException.class, () -> model.addTA("  "));
+        assertThrows(IllegalArgumentException.class,
+            () -> model.addTA("M\taya"));
+        assertThrows(IllegalStateException.class, () -> model.addTA("MAYA"));
+
+        assertEquals("[TA 1, Maya]", model.getTANames().toString());
+    }
+
+
+    /**
+     * Tests joining a chosen TA's line.
+     */
+    @Test
+    public void testJoinChosenTA()
+    {
+        model.addTA("Maya");
+
+        assertEquals(1, model.join("Ana", "A1", "Loops",
+            HelpCategory.CONCEPT, "maya"));
+        assertEquals(2, model.join("Ben", "B2", "Lists",
+            HelpCategory.CONCEPT, "Maya"));
+
+        assertEquals("Maya", model.getTAFor("a1"));
+        assertEquals(0, model.getWaitingCount("TA 1"));
+        assertEquals(2, model.getWaitingCount("Maya"));
+    }
+
+
+    /**
+     * Tests that joining without a TA picks the shortest line, with ties
+     * going to the TA who arrived first.
+     */
+    @Test
+    public void testJoinShortestLine()
+    {
+        model.addTA("Maya");
+
+        model.join("Ana", "A1", "Loops");
+        model.join("Ben", "B2", "Lists");
+        model.join("Cal", "C3", "Trees");
+
+        assertEquals("TA 1", model.getTAFor("a1"));
+        assertEquals("Maya", model.getTAFor("b2"));
+        assertEquals("TA 1", model.getTAFor("c3"));
+    }
+
+
+    /**
+     * Tests that joining an unknown TA is rejected without a change.
+     */
+    @Test
+    public void testJoinUnknownTA()
+    {
+        assertThrows(IllegalArgumentException.class,
+            () -> model.join("Ana", "A1", "Loops",
+                HelpCategory.CONCEPT, "Nobody"));
+
+        assertTrue(model.isEmpty());
+    }
+
+
+    /**
+     * Tests that an identifier can only wait in one line.
+     */
+    @Test
+    public void testDuplicateAcrossTALines()
+    {
+        model.addTA("Maya");
+        model.join("Ana", "A1", "Loops", HelpCategory.CONCEPT, "TA 1");
+
+        assertThrows(IllegalStateException.class,
+            () -> model.join("Ana", " a1 ", "Loops",
+                HelpCategory.CONCEPT, "Maya"));
+
+        assertEquals(1, model.getWaitingCount());
+        assertEquals(0, model.getWaitingCount("Maya"));
+    }
+
+
+    /**
+     * Tests that each TA serves their own line and that calling next sets
+     * the current student.
+     */
+    @Test
+    public void testCallNextOwnLine()
+    {
+        model.addTA("Maya");
+        model.join("Ana", "A1", "Loops", HelpCategory.CONCEPT, "TA 1");
+        model.join("Ben", "B2", "Lists", HelpCategory.CONCEPT, "Maya");
+
+        assertEquals("Ben", model.callNext("Maya").getName());
+        assertEquals("Ben", model.getCurrentStudent("Maya").getName());
+        assertEquals("Ana", model.callNext("TA 1").getName());
+        assertEquals("Ana", model.getCurrentStudent("TA 1").getName());
+    }
+
+
+    /**
+     * Tests that calling next again ends the previous session.
+     */
+    @Test
+    public void testCallNextReplacesCurrentStudent()
+    {
+        model.join("Ana", "A1", "Loops");
+        model.join("Ben", "B2", "Lists");
+
+        model.callNext("TA 1");
+        model.callNext("TA 1");
+
+        assertEquals("Ben", model.getCurrentStudent("TA 1").getName());
+    }
+
+
+    /**
+     * Tests that a TA with an empty line takes from the busiest line.
+     */
+    @Test
+    public void testIdleTATakesFromBusiestLine()
+    {
+        model.addTA("Maya");
+        model.addTA("Omar");
+        model.join("Ana", "A1", "Loops", HelpCategory.CONCEPT, "TA 1");
+        model.join("Ben", "B2", "Lists", HelpCategory.CONCEPT, "Maya");
+        model.join("Cal", "C3", "Trees", HelpCategory.CONCEPT, "Maya");
+
+        assertEquals("Ben", model.callNext("Omar").getName());
+        assertEquals("Ben", model.getCurrentStudent("Omar").getName());
+        assertEquals(1, model.getWaitingCount("Maya"));
+        assertEquals(1, model.getWaitingCount("TA 1"));
+    }
+
+
+    /**
+     * Tests that an idle TA breaks a tie by taking from the TA who arrived
+     * first, and serves priority first within that line.
+     */
+    @Test
+    public void testIdleTATieAndPriority()
+    {
+        model.addTA("Maya");
+        model.addTA("Omar");
+        model.join("Ana", "A1", "Loops", HelpCategory.CONCEPT, "TA 1");
+        model.join("Ben", "B2", "Exam", HelpCategory.DUE_TODAY, "TA 1");
+        model.join("Cal", "C3", "Trees", HelpCategory.CONCEPT, "Maya");
+        model.join("Dee", "D4", "Bug", HelpCategory.DEBUGGING, "Maya");
+
+        assertEquals("Ben", model.callNext("Omar").getName());
+    }
+
+
+    /**
+     * Tests calling next when every line is empty.
+     */
+    @Test
+    public void testCallNextAllEmpty()
+    {
+        model.addTA("Maya");
+        model.join("Ana", "A1", "Loops", HelpCategory.CONCEPT, "Maya");
+        model.callNext("Maya");
+
+        assertThrows(NoSuchElementException.class,
+            () -> model.callNext("TA 1"));
+        assertNull(model.getCurrentStudent("TA 1"));
+        assertEquals("Ana", model.getCurrentStudent("Maya").getName());
+    }
+
+
+    /**
+     * Tests TA lookups with an unknown name.
+     */
+    @Test
+    public void testUnknownTALookups()
+    {
+        assertThrows(IllegalArgumentException.class,
+            () -> model.callNext("Nobody"));
+        assertThrows(IllegalArgumentException.class,
+            () -> model.getWaitingRequests("Nobody"));
+        assertThrows(IllegalArgumentException.class,
+            () -> model.getCurrentStudent(null));
+        assertThrows(IllegalArgumentException.class,
+            () -> model.removeTA("Nobody"));
+        assertEquals(1, model.getTACount());
+    }
+
+
+    /**
+     * Tests that a leaving TA's students move to the shortest lines in
+     * service order and keep their priority.
+     */
+    @Test
+    public void testRemoveTAMovesStudents()
+    {
+        model.addTA("Maya");
+        model.addTA("Omar");
+        model.join("Ana", "A1", "Loops", HelpCategory.CONCEPT, "TA 1");
+        model.join("Ben", "B2", "Lists", HelpCategory.CONCEPT, "Maya");
+        model.join("Cal", "C3", "Trees", HelpCategory.CONCEPT, "Maya");
+        model.join("Dee", "D4", "Exam", HelpCategory.DUE_TODAY, "Maya");
+
+        assertEquals(3, model.removeTA("maya"));
+
+        assertEquals("[TA 1, Omar]", model.getTANames().toString());
+        assertEquals(4, model.getWaitingCount());
+        assertEquals("Omar", model.getTAFor("d4"));
+        assertEquals("TA 1", model.getTAFor("b2"));
+        assertEquals("Omar", model.getTAFor("c3"));
+        assertTrue(model.getWaitingRequests("Omar").get(0).isUrgent());
+        assertEquals(1, model.getPriorityCount());
+    }
+
+
+    /**
+     * Tests that the last TA cannot leave while students wait.
+     */
+    @Test
+    public void testRemoveLastTAWithStudents()
+    {
+        model.join("Ana", "A1", "Loops");
+
+        assertThrows(IllegalStateException.class,
+            () -> model.removeTA("TA 1"));
+
+        assertEquals(1, model.getTACount());
+        assertEquals("a1", ids());
+    }
+
+
+    /**
+     * Tests the session with no TAs on duty.
+     */
+    @Test
+    public void testNoTAsOnDuty()
+    {
+        assertEquals(0, model.removeTA("TA 1"));
+        assertEquals(0, model.getTACount());
+
+        assertThrows(IllegalStateException.class,
+            () -> model.join("Ana", "A1", "Loops"));
+        assertThrows(NoSuchElementException.class, () -> model.callNext());
+        assertTrue(model.isEmpty());
+        assertTrue(model.getWaitingRequests().isEmpty());
+
+        model.addTA("Maya");
+        assertEquals(1, model.join("Ana", "A1", "Loops"));
+    }
+
+
+    /**
+     * Tests that cancel finds a request in any TA's line.
+     */
+    @Test
+    public void testCancelAcrossTALines()
+    {
+        model.addTA("Maya");
+        model.join("Ana", "A1", "Loops", HelpCategory.CONCEPT, "TA 1");
+        model.join("Ben", "B2", "Lists", HelpCategory.CONCEPT, "Maya");
+
+        assertTrue(model.cancel("B2"));
+        assertFalse(model.isWaiting("b2"));
+        assertEquals(0, model.getWaitingCount("Maya"));
+        assertFalse(model.cancel("B2"));
+    }
+
+
+    /**
+     * Tests estimates per TA line and the combined list.
+     */
+    @Test
+    public void testEstimatesPerTALine()
+    {
+        model.addTA("Maya");
+        model.join("Ana", "A1", "Loops", HelpCategory.CONCEPT, "TA 1");
+        model.join("Ben", "B2", "Lists", HelpCategory.CONCEPT, "TA 1");
+        model.join("Cal", "C3", "Trees", HelpCategory.CONCEPT, "Maya");
+
+        assertEquals("[0, 30]", model.getEstimatedWaitTimes("TA 1").toString());
+        assertEquals("[0]", model.getEstimatedWaitTimes("Maya").toString());
+        assertEquals("[0, 30, 0]", model.getEstimatedWaitTimes().toString());
+        assertEquals(30, model.getEstimatedWaitMinutes("TA 1", 2));
+        assertThrows(IllegalArgumentException.class,
+            () -> model.getEstimatedWaitMinutes("Maya", 2));
+        assertThrows(IllegalArgumentException.class,
+            () -> model.getEstimatedWaitMinutes(3));
+    }
+
+
+    /**
+     * Tests aging through the model: a regular student is served after
+     * three priority students in a row.
+     */
+    @Test
+    public void testAgingThroughModel()
+    {
+        model.join("Ana", "A1", "Loops");
+        model.join("P1", "P1", "Exam", HelpCategory.DUE_TODAY);
+        model.join("P2", "P2", "Exam", HelpCategory.DUE_TODAY);
+        model.join("P3", "P3", "Exam", HelpCategory.QUICK_QUESTION);
+        model.join("P4", "P4", "Exam", HelpCategory.DUE_TODAY);
+
+        assertEquals("p1,p2,p3,a1,p4", ids());
+        assertEquals("P1", model.callNext().getName());
+        assertEquals("P2", model.callNext().getName());
+        assertEquals("P3", model.callNext().getName());
+        assertEquals("Ana", model.callNext().getName());
+        assertEquals("P4", model.callNext().getName());
+    }
+
+
+    // ----------------------------------------------------------------------
+    // TA-adjustable categories
+    // ----------------------------------------------------------------------
+
+    /**
+     * Tests the default categories and priority settings.
+     */
+    @Test
+    public void testDefaultCategorySettings()
+    {
+        assertEquals(HelpCategory.defaults(), model.getCategories());
+        assertTrue(model.isPriority(HelpCategory.DUE_TODAY));
+        assertTrue(model.isPriority(HelpCategory.QUICK_QUESTION));
+        assertFalse(model.isPriority(HelpCategory.DEBUGGING));
+        assertFalse(model.isPriority(HelpCategory.CONCEPT));
+    }
+
+
+    /**
+     * Tests that changing a returned category list does not change the
+     * model.
+     */
+    @Test
+    public void testCategoriesSnapshot()
+    {
+        model.getCategories().clear();
+
+        assertEquals(4, model.getCategories().size());
+    }
+
+
+    /**
+     * Tests adding categories and joining them.
+     */
+    @Test
+    public void testAddCategory()
+    {
+        model.addCategory(" Project 4 ", true);
+        model.addCategory("Lab help", false);
+
+        assertEquals(6, model.getCategories().size());
+        assertEquals("Project 4", model.getCategories().get(4).getLabel());
+        assertTrue(model.isPriority(new HelpCategory("project 4")));
+        assertFalse(model.isPriority(new HelpCategory("Lab help")));
+
+        model.join("Ana", "A1", "Loops");
+        assertEquals(1, model.join("Ben", "B2", "P4",
+            new HelpCategory("Project 4")));
+        assertEquals("b2,a1", ids());
+    }
+
+
+    /**
+     * Tests rejecting invalid and duplicate categories without a change.
+     */
+    @Test
+    public void testAddCategoryInvalid()
+    {
+        assertThrows(IllegalArgumentException.class,
+            () -> model.addCategory(null, true));
+        assertThrows(IllegalArgumentException.class,
+            () -> model.addCategory("  ", true));
+        assertThrows(IllegalStateException.class,
+            () -> model.addCategory("debugging HELP", true));
+
+        assertEquals(4, model.getCategories().size());
+        assertFalse(model.isPriority(HelpCategory.DEBUGGING));
+    }
+
+
+    /**
+     * Tests that joining an unknown category is rejected.
+     */
+    @Test
+    public void testJoinUnknownCategory()
+    {
+        assertThrows(IllegalArgumentException.class,
+            () -> model.join("Ana", "A1", "Loops",
+                new HelpCategory("Not a category")));
+
+        assertTrue(model.isEmpty());
+    }
+
+
+    /**
+     * Tests removing categories.
+     */
+    @Test
+    public void testRemoveCategory()
+    {
+        model.removeCategory("quick question (under 5 minutes)");
+
+        assertEquals(3, model.getCategories().size());
+        assertFalse(model.isPriority(HelpCategory.QUICK_QUESTION));
+        assertThrows(IllegalArgumentException.class,
+            () -> model.join("Ana", "A1", "Q", HelpCategory.QUICK_QUESTION));
+    }
+
+
+    /**
+     * Tests that a category with waiting students cannot be removed, but
+     * can be once they leave.
+     */
+    @Test
+    public void testRemoveCategoryInUse()
+    {
+        model.join("Ana", "A1", "Bug", HelpCategory.DEBUGGING);
+
+        assertThrows(IllegalStateException.class,
+            () -> model.removeCategory("Debugging help"));
+        assertTrue(model.getCategories().contains(HelpCategory.DEBUGGING));
+
+        model.callNext();
+        model.removeCategory("Debugging help");
+        assertFalse(model.getCategories().contains(HelpCategory.DEBUGGING));
+    }
+
+
+    /**
+     * Tests that the last category cannot be removed and unknown ones are
+     * rejected.
+     */
+    @Test
+    public void testRemoveLastAndUnknownCategory()
+    {
+        model.removeCategory("Due today / exam prep");
+        model.removeCategory("Quick question (under 5 minutes)");
+        model.removeCategory("Debugging help");
+
+        assertThrows(IllegalStateException.class,
+            () -> model.removeCategory("Concept help"));
+        assertThrows(IllegalArgumentException.class,
+            () -> model.removeCategory("Nope"));
+        assertThrows(IllegalArgumentException.class,
+            () -> model.removeCategory(null));
+        assertEquals(1, model.getCategories().size());
+    }
+
+
+    /**
+     * Tests that the default join still works after Concept help is
+     * removed.
+     */
+    @Test
+    public void testDefaultJoinWithoutConcept()
+    {
+        model.removeCategory("Concept help");
+
+        model.join("Ana", "A1", "Loops");
+
+        assertEquals(HelpCategory.DEBUGGING, model.getCategoryFor("a1"));
+    }
+
+
+    /**
+     * Tests that making a category priority re-sorts waiting students and
+     * keeps arrival order within each level.
+     */
+    @Test
+    public void testSetPriorityResorts()
+    {
+        model.join("Ana", "A1", "Loops", HelpCategory.CONCEPT);
+        model.join("Ben", "B2", "Bug", HelpCategory.DEBUGGING);
+        model.join("Cal", "C3", "Exam", HelpCategory.DUE_TODAY);
+        model.join("Dee", "D4", "Bug", HelpCategory.DEBUGGING);
+
+        assertEquals("c3,a1,b2,d4", ids());
+
+        model.setPriority("debugging help", true);
+
+        assertEquals("b2,c3,d4,a1", ids());
+        assertEquals(3, model.getPriorityCount());
+        assertTrue(model.getWaitingRequests().get(0).isUrgent());
+        assertEquals("[0, 30, 60, 90]",
+            model.getEstimatedWaitTimes().toString());
+    }
+
+
+    /**
+     * Tests that making a category regular moves its students back by
+     * arrival order.
+     */
+    @Test
+    public void testSetPriorityOffResorts()
+    {
+        model.join("Ana", "A1", "Loops", HelpCategory.CONCEPT);
+        model.join("Cal", "C3", "Exam", HelpCategory.DUE_TODAY);
+        model.join("Ben", "B2", "Bug", HelpCategory.DEBUGGING);
+
+        model.setPriority("Due today / exam prep", false);
+
+        assertEquals("a1,c3,b2", ids());
+        assertEquals(0, model.getPriorityCount());
+        assertFalse(model.getWaitingRequests().get(1).isUrgent());
+    }
+
+
+    /**
+     * Tests that re-sorting works in every TA's line and keeps students
+     * in their own line.
+     */
+    @Test
+    public void testSetPriorityAcrossTALines()
+    {
+        model.addTA("Maya");
+        model.join("Ana", "A1", "Loops", HelpCategory.CONCEPT, "TA 1");
+        model.join("Ben", "B2", "Bug", HelpCategory.DEBUGGING, "TA 1");
+        model.join("Cal", "C3", "Lists", HelpCategory.CONCEPT, "Maya");
+        model.join("Dee", "D4", "Bug", HelpCategory.DEBUGGING, "Maya");
+
+        model.setPriority("Debugging help", true);
+
+        assertEquals("B2", model.getWaitingRequests("TA 1").get(0)
+            .getStudentId().toUpperCase());
+        assertEquals("d4", model.getWaitingRequests("Maya").get(0)
+            .getStudentId());
+        assertEquals("TA 1", model.getTAFor("a1"));
+    }
+
+
+    /**
+     * Tests that an unknown category cannot be changed.
+     */
+    @Test
+    public void testSetPriorityUnknown()
+    {
+        assertThrows(IllegalArgumentException.class,
+            () -> model.setPriority("Nope", true));
+        assertThrows(IllegalArgumentException.class,
+            () -> model.setPriority(null, true));
+    }
+
+
+    /**
+     * Tests that setting a category to its current value changes nothing.
+     */
+    @Test
+    public void testSetPrioritySameValue()
+    {
+        model.join("Ana", "A1", "Loops");
+        model.join("Cal", "C3", "Exam", HelpCategory.DUE_TODAY);
+
+        model.setPriority("Due today / exam prep", true);
+
+        assertEquals("c3,a1", ids());
+    }
+
+
+    /**
+     * Tests getCategoryFor across join, call, and cancel.
+     */
+    @Test
+    public void testCategoryForLifecycle()
+    {
+        model.join("Ana", "A1", "Loops", HelpCategory.DEBUGGING);
+        model.join("Ben", "B2", "Lists", HelpCategory.CONCEPT);
+
+        assertEquals(HelpCategory.DEBUGGING, model.getCategoryFor(" a1 "));
+        assertNull(model.getCategoryFor("zz"));
+
+        model.callNext();
+        model.cancel("b2");
+
+        assertNull(model.getCategoryFor("a1"));
+        assertNull(model.getCategoryFor("b2"));
+    }
+
+
+    /**
+     * Tests that students moved by a TA leaving keep their category and
+     * are re-sorted correctly later.
+     */
+    @Test
+    public void testResortAfterTALeaves()
+    {
+        model.addTA("Maya");
+        model.join("Ana", "A1", "Loops", HelpCategory.CONCEPT, "Maya");
+        model.join("Ben", "B2", "Bug", HelpCategory.DEBUGGING, "Maya");
+        model.removeTA("Maya");
+
+        model.setPriority("Debugging help", true);
+
+        assertEquals("b2,a1", ids());
+        assertEquals(HelpCategory.DEBUGGING, model.getCategoryFor("b2"));
+    }
 }

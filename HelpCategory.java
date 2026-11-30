@@ -1,48 +1,76 @@
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
 /**
- * The kinds of help a student can ask for. Each category has a fixed
- * priority level, so the rule for who is served first is decided by the
- * category the student picks, not by anyone's judgment in the moment.
+ * A kind of help a student can ask for, identified by its label. Two
+ * categories are equal when their labels match, ignoring case.
  *
- * Priority categories are served before regular categories. Requests in
- * the same level keep FIFO order.
+ * A category does not decide its own priority. Which categories are
+ * priority is a session setting that TAs can change, kept by
+ * OfficeHoursModel. The constants below are the default categories every
+ * session starts with.
  *
  * @author Luke
- * @version 2026.11.16
+ * @version 2026.11.30
  */
-public enum HelpCategory {
-    /** Work due today or preparing for an exam. Priority. */
-    DUE_TODAY("Due today / exam prep", true),
+public final class HelpCategory {
+    /** The longest allowed label, after trimming. */
+    public static final int MAX_LABEL_LENGTH = 40;
 
-    /** A question expected to take under five minutes. Priority. */
-    QUICK_QUESTION("Quick question (under 5 minutes)", true),
+    /** Work due today or preparing for an exam. Priority by default. */
+    public static final HelpCategory DUE_TODAY =
+        new HelpCategory("Due today / exam prep");
 
-    /** Help finding or fixing a bug. Regular. */
-    DEBUGGING("Debugging help", false),
+    /** A question expected to take under five minutes. Priority by default. */
+    public static final HelpCategory QUICK_QUESTION =
+        new HelpCategory("Quick question (under 5 minutes)");
 
-    /** Help understanding a concept. Regular. */
-    CONCEPT("Concept help", false);
+    /** Help finding or fixing a bug. Regular by default. */
+    public static final HelpCategory DEBUGGING =
+        new HelpCategory("Debugging help");
+
+    /** Help understanding a concept. Regular by default. */
+    public static final HelpCategory CONCEPT =
+        new HelpCategory("Concept help");
 
     private final String label;
-    private final boolean priority;
 
     /**
      * Creates a category.
      *
      * @param label
-     *            the text shown to students
-     * @param priority
-     *            true if requests in this category are served first
+     *            the text shown to students, 1 to MAX_LABEL_LENGTH
+     *            characters after trimming
+     * @throws IllegalArgumentException
+     *             if the label is null, blank, too long, or contains
+     *             control characters
      */
-    HelpCategory(String label, boolean priority) {
-        this.label = label;
-        this.priority = priority;
+    public HelpCategory(String label) {
+        this.label =
+            HelpRequest.validateField(label, "Category", MAX_LABEL_LENGTH);
+    }
+
+
+    /**
+     * Returns the default categories, in menu order.
+     *
+     * @return a new list of the four default categories
+     */
+    public static List<HelpCategory> defaults() {
+        List<HelpCategory> categories = new ArrayList<>();
+        categories.add(DUE_TODAY);
+        categories.add(QUICK_QUESTION);
+        categories.add(DEBUGGING);
+        categories.add(CONCEPT);
+        return categories;
     }
 
 
     /**
      * Returns the text shown to students for this category.
      *
-     * @return the display label
+     * @return the trimmed label
      */
     public String getLabel() {
         return label;
@@ -50,40 +78,51 @@ public enum HelpCategory {
 
 
     /**
-     * Reports whether requests in this category are served first.
+     * Checks whether another object is a category with the same label,
+     * ignoring case.
      *
-     * @return true for a priority category
+     * @param other
+     *            the object to compare
+     * @return true if the labels match
      */
-    public boolean isPriority() {
-        return priority;
+    @Override
+    public boolean equals(Object other) {
+        if (this == other) {
+            return true;
+        }
+        if (!(other instanceof HelpCategory)) {
+            return false;
+        }
+        return key().equals(((HelpCategory)other).key());
     }
 
 
     /**
-     * Converts a one-based menu choice into a category. Surrounding spaces
-     * are ignored.
+     * Returns a hash code consistent with equals.
      *
-     * @param choice
-     *            the menu choice, such as "1"
-     * @return the matching category
-     * @throws IllegalArgumentException
-     *             if the choice is null or not a listed number
+     * @return the hash code
      */
-    public static HelpCategory fromMenuChoice(String choice) {
-        if (choice == null) {
-            throw new IllegalArgumentException("Category cannot be null.");
-        }
+    @Override
+    public int hashCode() {
+        return key().hashCode();
+    }
 
-        HelpCategory[] categories = values();
-        String trimmed = choice.trim();
 
-        for (int i = 0; i < categories.length; i++) {
-            if (trimmed.equals(String.valueOf(i + 1))) {
-                return categories[i];
-            }
-        }
+    /**
+     * Returns the label in lowercase, used to compare categories.
+     */
+    private String key() {
+        return label.toLowerCase(Locale.ROOT);
+    }
 
-        throw new IllegalArgumentException(
-            "Category must be a number from 1 to " + categories.length + ".");
+
+    /**
+     * Returns the label.
+     *
+     * @return the label
+     */
+    @Override
+    public String toString() {
+        return label;
     }
 }

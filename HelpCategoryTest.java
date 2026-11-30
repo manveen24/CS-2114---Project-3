@@ -1,67 +1,82 @@
 import static org.junit.jupiter.api.Assertions.*;
+
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the HelpCategory priority rules and menu-choice parsing.
+ * Tests HelpCategory labels, equality, and the default categories.
  *
  * @author Luke
- * @version 2026.11.16
+ * @version 2026.11.30
  */
 public class HelpCategoryTest
 {
     /**
-     * Tests which categories are priority.
+     * Tests the default categories and their order.
      */
     @Test
-    public void testPriorityLevels()
+    public void testDefaults()
     {
-        assertTrue(HelpCategory.DUE_TODAY.isPriority());
-        assertTrue(HelpCategory.QUICK_QUESTION.isPriority());
-        assertFalse(HelpCategory.DEBUGGING.isPriority());
-        assertFalse(HelpCategory.CONCEPT.isPriority());
+        List<HelpCategory> defaults = HelpCategory.defaults();
+
+        assertEquals(4, defaults.size());
+        assertEquals(HelpCategory.DUE_TODAY, defaults.get(0));
+        assertEquals(HelpCategory.QUICK_QUESTION, defaults.get(1));
+        assertEquals(HelpCategory.DEBUGGING, defaults.get(2));
+        assertEquals(HelpCategory.CONCEPT, defaults.get(3));
+
+        defaults.clear();
+        assertEquals(4, HelpCategory.defaults().size());
     }
 
 
     /**
-     * Tests that every category has a label.
+     * Tests that labels are trimmed and kept.
      */
     @Test
-    public void testLabels()
+    public void testLabel()
     {
-        for (HelpCategory category : HelpCategory.values())
-        {
-            assertNotNull(category.getLabel());
-            assertFalse(category.getLabel().isEmpty());
-        }
+        HelpCategory category = new HelpCategory("  Project 4 help ");
+
+        assertEquals("Project 4 help", category.getLabel());
+        assertEquals("Project 4 help", category.toString());
     }
 
 
     /**
-     * Tests converting valid menu choices.
+     * Tests that equality ignores case and matches hash codes.
      */
     @Test
-    public void testFromMenuChoice()
+    public void testEquality()
     {
-        assertEquals(HelpCategory.DUE_TODAY, HelpCategory.fromMenuChoice("1"));
-        assertEquals(HelpCategory.QUICK_QUESTION,
-            HelpCategory.fromMenuChoice(" 2 "));
-        assertEquals(HelpCategory.DEBUGGING, HelpCategory.fromMenuChoice("3"));
-        assertEquals(HelpCategory.CONCEPT, HelpCategory.fromMenuChoice("4"));
+        HelpCategory a = new HelpCategory("Project help");
+        HelpCategory b = new HelpCategory("PROJECT HELP");
+
+        assertEquals(a, b);
+        assertEquals(a.hashCode(), b.hashCode());
+        assertNotEquals(a, new HelpCategory("Exam help"));
+        assertNotEquals(a, "Project help");
+        assertNotEquals(a, null);
+        assertEquals(a, a);
     }
 
 
     /**
-     * Tests rejecting invalid menu choices.
+     * Tests rejecting invalid labels.
      */
     @Test
-    public void testInvalidMenuChoice()
+    public void testInvalidLabels()
     {
-        String[] invalid = { null, "", " ", "0", "5", "-1", "abc", "1.5" };
+        String tooLong = "x".repeat(HelpCategory.MAX_LABEL_LENGTH + 1);
+        String[] invalid = { null, "", "   ", "Bad\tlabel", tooLong };
 
-        for (String choice : invalid)
+        for (String label : invalid)
         {
             assertThrows(IllegalArgumentException.class,
-                () -> HelpCategory.fromMenuChoice(choice));
+                () -> new HelpCategory(label));
         }
+
+        String longest = "x".repeat(HelpCategory.MAX_LABEL_LENGTH);
+        assertEquals(longest, new HelpCategory(longest).getLabel());
     }
 }

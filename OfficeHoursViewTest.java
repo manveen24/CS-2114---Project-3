@@ -175,22 +175,124 @@ public class OfficeHoursViewTest {
 
     @Test
     public void testDisplayCategoryMenu() {
-        view.displayCategoryMenu(HelpCategory.values());
+        view.displayCategoryMenu(
+            Arrays.asList("Due today / exam prep", "Debugging help"),
+            Arrays.asList(true, false));
 
         String result = output.toString();
 
         assertTrue(result.contains("1. Due today / exam prep [priority]"));
-        assertTrue(result.contains("2. Quick question"));
-        assertTrue(result.contains("3. Debugging help"));
+        assertTrue(result.contains("2. Debugging help"));
         assertFalse(result.contains("Debugging help [priority]"));
-        assertTrue(result.contains("4. Concept help"));
     }
 
     @Test
     public void testInvalidCategoryMenu() {
         assertThrows(IllegalArgumentException.class,
-            () -> view.displayCategoryMenu(null));
+            () -> view.displayCategoryMenu(null, Arrays.asList(true)));
         assertThrows(IllegalArgumentException.class,
-            () -> view.displayCategoryMenu(new HelpCategory[] { null }));
+            () -> view.displayCategoryMenu(Arrays.asList("A", "B"),
+                Arrays.asList(true)));
+        assertThrows(IllegalArgumentException.class,
+            () -> view.displayCategoryMenu(Arrays.asList((String)null),
+                Arrays.asList(true)));
+    }
+
+    @Test
+    public void testDisplayCategoryOptions() {
+        view.displayCategoryOptions();
+
+        String result = output.toString();
+
+        assertTrue(result.contains("1. Change a category's priority"));
+        assertTrue(result.contains("2. Add a category"));
+        assertTrue(result.contains("3. Remove a category"));
+        assertTrue(result.contains("4. Back"));
+    }
+
+    @Test
+    public void testMenuShowsTAActions() {
+        view.displayMenu();
+
+        String result = output.toString();
+
+        assertTrue(result.contains("5. TA arrives"));
+        assertTrue(result.contains("6. TA leaves"));
+        assertTrue(result.contains("7. Manage categories"));
+        assertTrue(result.contains("8. Exit"));
+    }
+
+    @Test
+    public void testDisplayTAMenu() {
+        view.displayTAMenu(Arrays.asList("TA 1", "Maya"),
+            Arrays.asList(2, 0), true);
+
+        String result = output.toString();
+
+        assertTrue(result.contains("1. TA 1 (2 waiting)"));
+        assertTrue(result.contains("2. Maya (0 waiting)"));
+        assertTrue(result.contains("3. Shortest line"));
+    }
+
+    @Test
+    public void testDisplayTAMenuWithoutShortest() {
+        view.displayTAMenu(Arrays.asList("TA 1"), Arrays.asList(1), false);
+
+        assertFalse(output.toString().contains("Shortest line"));
+    }
+
+    @Test
+    public void testInvalidTAMenu() {
+        assertThrows(IllegalArgumentException.class,
+            () -> view.displayTAMenu(null, Arrays.asList(1), true));
+        assertThrows(IllegalArgumentException.class,
+            () -> view.displayTAMenu(Arrays.asList("A", "B"),
+                Arrays.asList(1), true));
+    }
+
+    @Test
+    public void testDisplayTALine() {
+        ArrayList<HelpRequest> requests = new ArrayList<>();
+
+        requests.add(new HelpRequest("Jacob", "456", "Queues", true));
+
+        view.displayTALine("Maya",
+            new HelpRequest("Shrey", "123", "Java"),
+            requests, Arrays.asList(0));
+
+        String result = output.toString();
+
+        assertTrue(result.contains("=== Maya ==="));
+        assertTrue(result.contains("Now helping: Shrey (123)"));
+        assertTrue(result.contains("Waiting: 1"));
+        assertTrue(result.contains("1. [PRIORITY] Jacob"));
+        assertTrue(result.contains("Estimated wait: 0 minutes"));
+    }
+
+    @Test
+    public void testDisplayEmptyTALine() {
+        view.displayTALine("Maya", null,
+            new ArrayList<>(), new ArrayList<>());
+
+        String result = output.toString();
+
+        assertTrue(result.contains("Now helping: nobody"));
+        assertTrue(result.contains("No students waiting."));
+    }
+
+    @Test
+    public void testInvalidTALine() {
+        ArrayList<HelpRequest> requests = new ArrayList<>();
+        requests.add(new HelpRequest("Jacob", "456", "Queues"));
+
+        assertThrows(IllegalArgumentException.class,
+            () -> view.displayTALine(null, null, requests,
+                Arrays.asList(0)));
+        assertThrows(IllegalArgumentException.class,
+            () -> view.displayTALine("Maya", null, requests,
+                new ArrayList<>()));
+        assertThrows(IllegalArgumentException.class,
+            () -> view.displayTALine("Maya", null, requests,
+                Arrays.asList(-1)));
     }
 }

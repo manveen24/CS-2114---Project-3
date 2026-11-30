@@ -307,7 +307,7 @@ public class OfficeHoursControllerTest
     @Test
     public void testInvalidMenuChoice()
     {
-        createController("9\n5\n");
+        createController("9\n8\n");
  
         controller.run();
  
@@ -316,12 +316,12 @@ public class OfficeHoursControllerTest
  
  
     /**
-     * Tests that choosing option 5 exits the application.
+     * Tests that choosing option 8 exits the application.
      */
     @Test
     public void testExit()
     {
-        createController("5\n");
+        createController("8\n");
  
         controller.run();
  
@@ -417,12 +417,365 @@ public class OfficeHoursControllerTest
     public void testRunServesPriorityFirst()
     {
         createController(
-            "1\nJacob\n001\nJava\n4\n1\nAlex\n002\nExam\n1\n3\n5\n");
+            "1\nJacob\n001\nJava\n4\n1\nAlex\n002\nExam\n1\n3\n8\n");
 
         controller.run();
 
         assertEquals(1, model.getWaitingCount());
         assertEquals("001", model.getWaitingRequests().get(0).getStudentId());
         assertTrue(output.toString().contains("Now serving: Alex"));
+    }
+
+
+    /**
+     * Tests adding a TA through the controller.
+     */
+    @Test
+    public void testAddTARequest()
+    {
+        createController("Maya\n");
+
+        controller.addTARequest();
+
+        assertEquals("[TA 1, Maya]", model.getTANames().toString());
+        assertTrue(output.toString().contains("Maya is now on duty."));
+        assertTrue(output.toString().contains("=== Maya ==="));
+    }
+
+
+    /**
+     * Tests that a duplicate TA name is rejected.
+     */
+    @Test
+    public void testAddTADuplicate()
+    {
+        createController("ta 1\n");
+
+        controller.addTARequest();
+
+        assertEquals(1, model.getTACount());
+        assertTrue(output.toString().contains("Unable to add TA"));
+    }
+
+
+    /**
+     * Tests that EOF while adding a TA changes nothing.
+     */
+    @Test
+    public void testAddTAEOF()
+    {
+        createController("");
+
+        controller.addTARequest();
+
+        assertEquals(1, model.getTACount());
+    }
+
+
+    /**
+     * Tests joining a chosen TA when two TAs are on duty.
+     */
+    @Test
+    public void testJoinChoosesTA()
+    {
+        createController("Ana\n001\nLoops\n4\n2\n");
+        model.addTA("Maya");
+
+        controller.joinRequest();
+
+        assertEquals("Maya", model.getTAFor("001"));
+        assertTrue(output.toString().contains("Which TA?"));
+        assertTrue(output.toString().contains("waiting line for Maya"));
+    }
+
+
+    /**
+     * Tests joining the shortest line when two TAs are on duty.
+     */
+    @Test
+    public void testJoinShortestLineChoice()
+    {
+        createController("Ana\n001\nLoops\n4\n3\n");
+        model.addTA("Maya");
+        model.join("Ben", "002", "Lists", HelpCategory.CONCEPT, "TA 1");
+
+        controller.joinRequest();
+
+        assertEquals("Maya", model.getTAFor("001"));
+        assertTrue(output.toString().contains("Shortest line"));
+    }
+
+
+    /**
+     * Tests that an invalid TA choice is asked again.
+     */
+    @Test
+    public void testJoinInvalidTAChoiceReprompts()
+    {
+        createController("Ana\n001\nLoops\n4\n9\nx\n1\n");
+        model.addTA("Maya");
+
+        controller.joinRequest();
+
+        assertEquals("TA 1", model.getTAFor("001"));
+        assertTrue(output.toString().contains("Invalid TA choice"));
+    }
+
+
+    /**
+     * Tests that EOF at the TA choice adds nothing.
+     */
+    @Test
+    public void testJoinEOFAtTAChoice()
+    {
+        createController("Ana\n001\nLoops\n4\n");
+        model.addTA("Maya");
+
+        controller.joinRequest();
+
+        assertEquals(0, model.getWaitingCount());
+    }
+
+
+    /**
+     * Tests that joining with no TAs on duty explains why and adds nothing.
+     */
+    @Test
+    public void testJoinNoTAs()
+    {
+        createController("Ana\n001\nLoops\n4\n");
+        model.removeTA("TA 1");
+
+        controller.joinRequest();
+
+        assertEquals(0, model.getWaitingCount());
+        assertTrue(output.toString().contains("No TAs are on duty"));
+    }
+
+
+    /**
+     * Tests a chosen TA calling next, including taking from another line.
+     */
+    @Test
+    public void testCallNextChoosesTA()
+    {
+        createController("2\n");
+        model.addTA("Maya");
+        model.join("Ana", "001", "Loops", HelpCategory.CONCEPT, "TA 1");
+
+        controller.callNextRequest();
+
+        assertEquals("Ana", model.getCurrentStudent("Maya").getName());
+        assertTrue(output.toString().contains("Maya is now helping Ana."));
+        assertTrue(output.toString().contains("Now helping: Ana (001)"));
+    }
+
+
+    /**
+     * Tests a TA leaving through the controller.
+     */
+    @Test
+    public void testRemoveTARequest()
+    {
+        createController("2\n");
+        model.addTA("Maya");
+        model.join("Ana", "001", "Loops", HelpCategory.CONCEPT, "Maya");
+
+        controller.removeTARequest();
+
+        assertEquals("[TA 1]", model.getTANames().toString());
+        assertEquals("TA 1", model.getTAFor("001"));
+        assertTrue(output.toString().contains("Maya is now off duty. 1 "
+            + "waiting student was moved to other lines."));
+    }
+
+
+    /**
+     * Tests that the last TA cannot leave while students wait.
+     */
+    @Test
+    public void testRemoveLastTAWithStudents()
+    {
+        createController("1\n");
+        model.join("Ana", "001", "Loops");
+
+        controller.removeTARequest();
+
+        assertEquals(1, model.getTACount());
+        assertTrue(output.toString().contains("Unable to remove TA"));
+    }
+
+
+    /**
+     * Tests the full menu flow with two TAs.
+     */
+    @Test
+    public void testRunWithTwoTAs()
+    {
+        createController("5\nMaya\n"
+            + "1\nAna\n001\nLoops\n4\n1\n"
+            + "1\nBen\n002\nExam\n1\n2\n"
+            + "3\n2\n6\n1\n2\n8\n");
+
+        controller.run();
+
+        assertEquals("[Maya]", model.getTANames().toString());
+        assertEquals("Ana", model.getWaitingRequests("Maya").get(0).getName());
+        assertTrue(output.toString().contains("Maya is now helping Ben."));
+        assertTrue(output.toString().contains("Goodbye"));
+    }
+
+
+    /**
+     * Tests making a regular category priority through the menu, which
+     * re-sorts the waiting line.
+     */
+    @Test
+    public void testTogglePriority()
+    {
+        createController("1\n3\n");
+        model.join("Ana", "001", "Loops", HelpCategory.CONCEPT);
+        model.join("Ben", "002", "Bug", HelpCategory.DEBUGGING);
+
+        controller.manageCategories();
+
+        assertTrue(model.isPriority(HelpCategory.DEBUGGING));
+        assertEquals("002", model.getWaitingRequests().get(0).getStudentId());
+        assertTrue(output.toString().contains(
+            "Debugging help is now priority. Waiting lines were re-sorted."));
+    }
+
+
+    /**
+     * Tests making a priority category regular through the menu.
+     */
+    @Test
+    public void testTogglePriorityOff()
+    {
+        createController("1\n1\n");
+
+        controller.manageCategories();
+
+        assertFalse(model.isPriority(HelpCategory.DUE_TODAY));
+        assertTrue(output.toString().contains("is now regular"));
+    }
+
+
+    /**
+     * Tests adding a priority category, re-asking after a bad yes/no
+     * answer, and joining it.
+     */
+    @Test
+    public void testAddCategoryAndJoin()
+    {
+        createController("2\nProject 4 help\nmaybe\ny\n"
+            + "Ana\n001\nP4\n5\n");
+
+        controller.manageCategories();
+        controller.joinRequest();
+
+        assertEquals(5, model.getCategories().size());
+        assertEquals("Project 4 help",
+            model.getCategoryFor("001").getLabel());
+        assertEquals(1, model.getPriorityCount());
+        assertTrue(output.toString().contains("Please answer y or n."));
+        assertTrue(output.toString().contains(
+            "Added category: Project 4 help (priority)"));
+        assertTrue(output.toString().contains("5. Project 4 help [priority]"));
+    }
+
+
+    /**
+     * Tests that a duplicate category is rejected.
+     */
+    @Test
+    public void testAddDuplicateCategory()
+    {
+        createController("2\nconcept HELP\nn\n");
+
+        controller.manageCategories();
+
+        assertEquals(4, model.getCategories().size());
+        assertTrue(output.toString().contains("Unable to add category"));
+    }
+
+
+    /**
+     * Tests removing a category through the menu.
+     */
+    @Test
+    public void testRemoveCategory()
+    {
+        createController("3\n2\n");
+
+        controller.manageCategories();
+
+        assertFalse(model.getCategories().contains(
+            HelpCategory.QUICK_QUESTION));
+        assertTrue(output.toString().contains(
+            "Removed category: Quick question"));
+    }
+
+
+    /**
+     * Tests that a category with waiting students cannot be removed.
+     */
+    @Test
+    public void testRemoveCategoryInUse()
+    {
+        createController("3\n4\n");
+        model.join("Ana", "001", "Loops", HelpCategory.CONCEPT);
+
+        controller.manageCategories();
+
+        assertTrue(model.getCategories().contains(HelpCategory.CONCEPT));
+        assertTrue(output.toString().contains("Unable to remove category"));
+    }
+
+
+    /**
+     * Tests the Back option and an invalid option.
+     */
+    @Test
+    public void testManageCategoriesBackAndInvalid()
+    {
+        createController("4\n");
+        controller.manageCategories();
+        assertEquals(4, model.getCategories().size());
+
+        createController("9\n");
+        controller.manageCategories();
+        assertTrue(output.toString().contains("Invalid choice"));
+    }
+
+
+    /**
+     * Tests that EOF in category management changes nothing.
+     */
+    @Test
+    public void testManageCategoriesEOF()
+    {
+        createController("");
+        controller.manageCategories();
+
+        createController("2\nNew one\n");
+        controller.manageCategories();
+
+        assertEquals(4, model.getCategories().size());
+    }
+
+
+    /**
+     * Tests reaching category management from the main menu.
+     */
+    @Test
+    public void testRunManageCategories()
+    {
+        createController("7\n1\n4\n8\n");
+
+        controller.run();
+
+        assertTrue(model.isPriority(HelpCategory.CONCEPT));
+        assertTrue(output.toString().contains("Goodbye"));
     }
 }
