@@ -4,22 +4,22 @@
 
 ## Overview
 
-Office Hours Queue is a Java console application that manages the waiting line for a single TA. Students join with their name, student ID, help topic, and help category. The TA can view the line, call the next student, or cancel a request.
+Office Hours Queue is a Java console application that manages a shared waiting line for office hours. Students join with their name, student ID, help topic, and help category. TAs can view the waiting line, call the next student, or cancel a request.
 
-Student IDs must be unique among active requests. Once a student’s request is called or canceled, that student can join again. The program validates requests before adding them to the queue.
+Student IDs must be unique among active waiting requests. The application validates request details before adding a student to the line.
 
-## What Changed From the Specification
+## Features and Changes From the Specification
 
-The original specification served every student in first-in, first-out (FIFO) order. The final build uses category-based priority so time-sensitive requests and quick questions can be addressed sooner. Requests at the same priority level are still served in arrival order.
+The original specification served every student in first-in, first-out (FIFO) order. We added category-based priority so time-sensitive requests and quick questions could be addressed sooner. Students at the same priority level are still served in arrival order.
 
-| Feature | Final behavior |
+| Feature | Behavior |
 | --- | --- |
-| MVP | Join the line, display the waiting list, call the next student, and cancel a request. |
-| D4 change feature — Multiple TA's feature so that more than one student can be helped at the same time. |
-| Implemented stretch goal — Priority queue | Serve priority requests before regular requests while preserving FIFO order within each priority level. |
-| Multiple-TA support | Planned during development. The final build supports one TA per session. |
+| MVP | Join the line, view the waiting list, call the next student, and cancel a waiting request. |
+| D4 change feature — Estimated wait times | Display an estimated wait for each student based on the current service order. |
+| Stretch goal — Category-based priority | Serve priority requests before regular requests and preserve FIFO order within each priority level. |
+| Change since D4 — Multiple TAs | Support multiple TAs in one office-hours session so more than one student can receive help at the same time. |
 
-An earlier prototype let the TA manually promote a student. We switched to student-selected help categories so priority follows a consistent rule at the time a student joins. `HelpCategory` defines the rules:
+An earlier prototype let the TA manually promote a waiting student. We switched to student-selected help categories so the same priority rules apply to every request when it joins the line.
 
 | Help category | Priority level |
 | --- | --- |
@@ -28,7 +28,7 @@ An earlier prototype let the TA manually promote a student. We switched to stude
 | Debugging help | Regular |
 | Concept help | Regular |
 
-Priority requests appear with a `[PRIORITY]` label in the waiting list. Wait times are estimates and vary with the actual length of each help session.
+Priority requests appear with a `[PRIORITY]` label in the waiting list. Estimated waits can vary with the actual length of help sessions.
 
 ## Project Structure
 
@@ -38,54 +38,54 @@ The application follows Model–View–Controller (MVC).
 | --- | --- |
 | `OfficeHoursApp` | Creates the Model, View, and Controller and starts the application. |
 | `OfficeHoursController` | Routes console actions to the Model and passes updated results to the View. |
-| `OfficeHoursView` | Handles console input and displays menus, the waiting line, priorities, estimated waits, and messages. |
-| `OfficeHoursModel` | Enforces queue rules, manages priority and regular requests, and calculates estimated waits. |
+| `OfficeHoursView` | Handles console input and displays menus, queue information, estimated waits, and messages. |
+| `OfficeHoursModel` | Manages service order, validates queue operations, and calculates estimated waits. |
 | `HelpRequest` | Stores a validated, immutable student help request and its priority. |
 | `HelpCategory` | Defines the available help categories and their priority levels. |
-| `LinkedQueue<T>` | Implements the generic FIFO queue using private linked nodes. |
+| `LinkedQueue<T>` | Implements a generic FIFO queue using private linked nodes. |
 
-The Model uses two `LinkedQueue` instances, one for priority requests and one for regular requests. `callNext()` checks the priority queue first. The wait estimate for each student follows that same service order.
+The Model uses two `LinkedQueue` instances, one for priority requests and one for regular requests. `callNext()` checks the priority queue first. Estimated waits follow the same service order.
 
-The Controller passes updated waiting information from the Model to the View after a queue action. The View formats and displays the information. This lets us test service order and wait estimates directly in the Model without running the console.
+The Controller coordinates actions between the View and the Model. After a queue action, it retrieves updated information from the Model and passes it to the View for display. This lets us test service order and estimated waits directly in the Model without running the console.
 
 ## Compile and Run
 
 ### Build in Eclipse
 
 1. Clone or download this repository.
-2. In Eclipse, go to **File → Import → General → Existing Projects into Workspace** and select the project folder.
+2. In Eclipse, select **File → Import → General → Existing Projects into Workspace** and choose the project folder.
 3. Make sure the project uses the JDK configured for CS 2114.
 4. If JUnit 5 is missing, right-click the project and select **Build Path → Add Libraries → JUnit → JUnit 5**. Add any course libraries referenced by the project’s build path.
-5. Select **Project → Build Project**. If **Build Automatically** is enabled, Eclipse builds the project as files change.
+5. Select **Project → Build Project**. If **Build Automatically** is enabled, Eclipse builds the project when files change.
 
 ### Run the Application
 
 1. In the Package Explorer, right-click `OfficeHoursApp.java`.
 2. Select **Run As → Java Application**.
-3. Use the Eclipse Console to join the line, view requests, call the next student, or cancel a request. When joining, select a help category from the menu.
+3. Follow the menu in the Eclipse Console. When joining the line, select a help category. The waiting list shows the current service order and estimated waits.
 
 ### Run the Tests
 
-1. Right-click the project or its test package.
+1. Right-click the project or its test package in Eclipse.
 2. Select **Run As → JUnit Test**.
-3. Review the JUnit results. To run one test class, right-click its file and select **Run As → JUnit Test**.
+3. Review the results in the JUnit panel. To run a single test class, right-click its file and select **Run As → JUnit Test**.
 
 ## What the Tests Cover
 
 | Area | Behavior checked |
 | --- | --- |
-| Request validation | Valid inputs are accepted and normalized. Invalid request fields and duplicate active IDs are rejected. |
+| Request validation | Valid inputs are accepted and normalized. Invalid fields and duplicate active IDs are rejected. |
 | Priority and FIFO | Priority requests are called first. Requests at the same priority level preserve arrival order. |
-| Estimated waits | `OfficeHoursModelTest` checks estimates against service order and checks how they change after joins, calls, and cancellations. The tests also cover an empty line. |
-| Queue operations | Interleaved enqueue and dequeue operations preserve FIFO order. Removing the last entry leaves the queue ready to accept a new request. |
-| Console input | Invalid menu or help-category choices are handled so the user can continue. Tests also cover end-of-input behavior. |
+| Estimated waits | `OfficeHoursModelTest` checks estimates against service order, changes after queue actions, and behavior when the line is empty. |
+| Queue operations | Interleaved enqueue and dequeue operations preserve FIFO order. The queue can accept a new request after the last entry is removed. |
+| Console input | Invalid menu and help-category choices are handled so the user can continue. Tests also cover end-of-input behavior. |
 
 ## Lightning Demo
 
 1. Run `OfficeHoursApp` and add two regular requests. Display their arrival order and estimated waits.
-2. Add a request with the **Due today / exam prep** category. Show that it moves ahead of the regular requests and that their estimated waits update.
-3. Try joining again with an ID already in the line. Show the error message and display the queue again.
-4. Call the next student, cancel one waiting request, and show the refreshed line.
+2. Add a request with the **Due today / exam prep** category. Show how its priority changes the service order and estimated waits.
+3. Try joining with a student ID already in the line. Show the error message and confirm that the waiting list stays the same.
+4. Show two TAs helping separate students during the same session. Display the remaining waiting line and cancel a waiting request.
 5. Run the JUnit suite and point out the Model tests for priority order and estimated waits.
 
 ## Team Attribution
@@ -102,11 +102,11 @@ The Controller passes updated waiting information from the Model to the View aft
 | `OfficeHoursModelTest.java` | Luke Stabler | Drafted and revised tests for queue behavior, priority ordering, and estimated waits. |
 | `OfficeHoursView.java` | Shrey Agarwal | Worked on the console interface with ChatGPT assistance. |
 | `OfficeHoursViewTest.java` | Shrey Agarwal | Worked on tests for the console interface with ChatGPT assistance. |
-| `OfficeHoursController.java` | Jacob Dial | Drafted and revised the Controller’s menu routing and coordination between the Model and View. |
+| `OfficeHoursController.java` | Jacob Dial | Drafted and revised menu routing and coordination between the Model and View. |
 | `OfficeHoursControllerTest.java` | Jacob Dial | Drafted and revised tests for Controller actions and input handling. |
 
 ## GenAI Use
 
-Through D4, we used ChatGPT to draft and review parts of the MVC specification, think through changes to the prototype, and suggest normal and invalid-input test cases. 
+Through D4, we used ChatGPT to help draft and review the MVC specification, evaluate proposed prototype changes, and suggest normal and invalid-input test cases. We also used it for parts of `HelpRequest`, its tests, and README wording. One question we asked was whether `HelpRequest` needed edits for estimated waits. In our design, the Model calculates the estimate from the current service order.
 
-Since D4, we used ChatGPT to revise this README, draft and restyle the presentation slides, prepare speaker notes and the live-demo outline, and help revise an individual reflection.
+Since D4, we used ChatGPT to revise this README, draft and restyle our slides, and revise an individual reflection.
