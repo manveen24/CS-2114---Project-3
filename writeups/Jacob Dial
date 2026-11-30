@@ -1,0 +1,27 @@
+Reflection:
+
+Our project changed in several ways from our original specification. We initially 
+planned to create an office hours waiting line using a first-in, first-out queue. 
+During development, we added our stretch goals including priority system based on the type of help a student 
+needed. We also added estimated waiting times so students could have a better idea 
+of when they would receive help.
+
+I understood separation of concerns as dividing a program into classes 
+with different responsibilities. Now, I understand how it makes code easier to develop, 
+test, and modify. My main task was developing the Controller. This helped 
+me understand how the Controller connects the Model and View while keeping them 
+independent of each other.
+
+MVC was helpful when implementing the estimated waiting time feature. We could develop 
+and test the calculations in the Model without running the entire application. MVC 
+also allowed group members to work on different parts of the program independently.
+
+However, MVC sometimes made adding new features more complicated. Adding estimated 
+waiting times required changes to the Model, View, and Controller. We had to make 
+sure that all three components worked together and that waiting times updated whenever 
+the queue changed.
+
+If I were to redesign the project, I would account for priority requests earlier. 
+Overall, this project taught me how separation of concerns makes software easier 
+to maintain and adapt to changing requirements.
+
